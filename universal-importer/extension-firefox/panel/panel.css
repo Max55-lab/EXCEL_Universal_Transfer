@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+body { width: 100%; margin: 0; padding: 14px; font: 13px/1.45 system-ui, "Segoe UI", sans-serif; color: #0f172a; background: #f8fafc; }
+.head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.logo { width: 32px; height: 32px; display: grid; place-items: center; background: #4f46e5; color: #fff; border-radius: 9px; font-weight: 800; }
+.title { font-weight: 750; font-size: 14px; }
+.sub { color: #64748b; font-size: 11px; }
+.status { font-size: 11px; padding: 7px 9px; border-radius: 7px; background: #eef2ff; color: #3730a3; margin-bottom: 8px; }
+.status.ok { background: #d1fae5; color: #065f46; }
+.status.err { background: #fee2e2; color: #991b1b; }
+.provenance { font-size: 11px; padding: 6px 9px; border-radius: 7px; background: #fffbeb; color: #92400e; margin-bottom: 10px; }
+.grid { background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; overflow: hidden; }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 9px; border-bottom: 1px solid #f1f5f9; font-size: 11px; }
+.kv:last-child { border-bottom: 0; }
+.kv span { color: #64748b; }
+.kv strong { text-align: right; word-break: break-all; font-weight: 650; }
+.kv strong.ok { color: #059669; }
+.kv strong.err { color: #dc2626; }
+.divider { height: 1px; background: #e2e8f0; margin: 12px 0 8px; }
+label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin: 9px 0 4px; }
+.box { margin: 0; min-height: 32px; max-height: 130px; overflow: auto; white-space: pre-wrap; word-break: break-word; background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; padding: 7px 9px; font: 11px/1.5 monospace; }
+.row { display: flex; gap: 7px; margin-top: 8px; }
+.btn { border: 1px solid #e2e8f0; background: #fff; border-radius: 7px; padding: 7px 9px; font-weight: 650; font-size: 11px; cursor: pointer; flex: 1; }
+.btn:hover { border-color: #c7d2fe; }
+.btn.ghost { color: #4f46e5; }
+.btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.btn:last-child { margin-top: 8px; width: 100%; }
+.muted { color: #64748b; }
+.log { margin-top: 12px; max-height: 160px; overflow: auto; font-size: 11px; }
+.log div { padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
+.log .ok { color: #059669; }
+.log .err { color: #dc2626; }

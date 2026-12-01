@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python 3.13 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.13"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~\AppData\Local\pip\Cache
+          key: ${{ runner.os }}-py${{ matrix.python-version }}-pip-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-py${{ matrix.python-version }}-pip-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest playwright pip-audit
+
+      - name: Unit and integration tests
+        run: python -m pytest -q
+
+      - name: UI id contract check
+        run: python tests/check_ui_ids.py
+
+      - name: Extension id contract check
+        run: python tests/check_extension_ids.py
+
+      # pathlib enumeration keeps this step identical on Windows and Linux;
+      # py_compile is invoked with an explicit file list, not a shell glob.
+      - name: Byte-compile application sources
+        run: |
+          python -c "import pathlib, subprocess, sys; files = [pathlib.Path('app.py'), pathlib.Path('desktop_agent/agent.py'), *sorted(pathlib.Path('services').glob('*.py'))]; print('py_compile: ' + ', '.join(map(str, files))); subprocess.run([sys.executable, '-m', 'py_compile', *map(str, files)], check=True)"
+
+      # Node.js is optional in this repository (the Python app does not need it).
+      # shutil.which + pathlib avoid bash-only find/xargs on Windows runners.
+      - name: Extension JavaScript syntax check (Node.js optional)
+        run: |
+          python -c "import pathlib, shutil, subprocess, sys; node = shutil.which('node'); files = [str(p) for root in ('extension', 'extension-firefox') for p in sorted(pathlib.Path(root).rglob('*.js'))]; print(('node --check on ' + str(len(files)) + ' files') if node else 'Node.js unavailable - skipping extension JS check'); codes = [subprocess.run([node, '--check', f], check=False).returncode for f in files] if node else []; sys.exit(1 if any(codes) else 0)"
+
+      - name: Dependency vulnerability audit (non-blocking)
+        continue-on-error: true
+        run: python -m pip_audit --desc
+
+      - name: Build Docker image (if Docker is available)
+        shell: bash
+        run: |
+          if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+            docker build -t universal-importer:ci .
+          else
+            echo "Docker daemon unavailable; skipping image build."
+          fi

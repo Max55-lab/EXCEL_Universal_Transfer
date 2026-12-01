@@ -1,0 +1,9 @@
+flask>=3.1
+openpyxl>=3.1
+pypdf>=5.0
+cryptography>=42.0
+# Samo za Desktop Agent na Windowsu (agent.py); aplikacija radi i bez njih.
+pywin32>=306; platform_system == "Windows"
+comtypes>=1.4; platform_system == "Windows"
+waitress>=3.0
+# Optional multi-process server: gunicorn>=22 (run: gunicorn -w 4 -b 0.0.0.0:5000 wsgi:app)

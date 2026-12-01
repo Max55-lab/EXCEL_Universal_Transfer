@@ -1,0 +1,59 @@
+# Universal Importer - Docker Compose
+#
+# wsgi.py honours UI_HOST / UI_PORT. UI_HOST=0.0.0.0 below makes the published
+# port reachable from the host; plain `python app.py` still binds 127.0.0.1.
+# Multiple workers are safe for HTTP: DB lease election (services/leader.py)
+# ensures only one worker runs the scheduler / watcher / job queue.
+
+services:
+  universal-importer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: universal-importer:local
+    container_name: universal-importer
+    ports:
+      - "5000:5000"
+    environment:
+      UI_HOST: "0.0.0.0"
+      UI_AUTH_ENABLED: "${UI_AUTH_ENABLED:-0}"
+      # Set a stable, random value in a .env file or your shell for production;
+      # an empty value lets the app generate an ephemeral key at startup.
+      UI_SECRET_KEY: "${UI_SECRET_KEY:-}"
+      PYTHONUNBUFFERED: "1"
+      # gunicorn worker processes when serving with `gunicorn wsgi:app`.
+      # Waitress (default `python wsgi.py`) is single-process; it uses UI_THREADS
+      # (derived from UI_WORKERS) instead. Leader election (services/leader.py)
+      # prevents duplicate scheduler/queue work across multiple workers.
+      # UI_WORKERS: "2"
+      # UI_ADMIN_USER: "admin"
+      # UI_ADMIN_PASSWORD: "${UI_ADMIN_PASSWORD:-}"
+      # When the separate Postgres adapter lands, uncomment this and the
+      # postgres service + depends_on block below.
+      # DATABASE_URL: "postgresql+psycopg://importer:${POSTGRES_PASSWORD:-change-me}@postgres:5432/universal_importer"
+    volumes:
+      - importer-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # depends_on:
+    #   - postgres
+
+  # Optional Postgres (adapter is being built separately by another agent):
+  # postgres:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_DB: universal_importer
+  #     POSTGRES_USER: importer
+  #     POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-change-me}"
+  #   volumes:
+  #     - postgres-data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+volumes:
+  importer-data:
+  # postgres-data:

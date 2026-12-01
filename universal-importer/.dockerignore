@@ -1,0 +1,34 @@
+# Python caches / local state
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Version control
+.git/
+.gitignore
+
+# Local secrets and databases - never bake these into an image
+data/*.db
+data/*.db-*
+data/*.db.*
+data/*.sqlite
+data/*.sqlite3
+data/.secret_key
+.env
+.env.*
+
+# Test fixtures / sample spreadsheets (do not ship in the image)
+test*.xlsx
+testni-uvoz*.xlsx
+tests/*.xlsx
+
+# Local virtualenvs, editors and logs
+.venv/
+venv/
+desktop_agent/.venv/
+.idea/
+.vscode/
+*.log

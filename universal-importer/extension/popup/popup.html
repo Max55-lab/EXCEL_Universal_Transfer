@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Universal Importer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="head">
+    <div class="logo">UI</div>
+    <div><div class="title">Universal Importer</div><div class="sub">Translation layer → ciljna stranica</div></div>
+  </div>
+
+  <div id="status" class="status">Provjeravam backend…</div>
+  <div id="provenance" class="provenance muted">Nema zadnjeg upisa.</div>
+
+  <label>Backend URL<input id="baseUrl" placeholder="http://127.0.0.1:5000"></label>
+  <div class="row">
+    <button id="btnIssue" class="btn">Dobi token</button>
+    <button id="btnPing" class="btn ghost">Test</button>
+  </div>
+  <label>Token (samo lokalno)<input id="token" type="password" placeholder="auto nakon 'Dobi token'"></label>
+
+  <div class="divider"></div>
+
+  <label>Target ID<input id="targetId" placeholder="npr. 1"></label>
+  <div class="row">
+    <button id="btnScan" class="btn ghost">Skeniraj polja</button>
+    <button id="btnSync" class="btn ghost">Pošalji shemu</button>
+    <button id="btnMap" class="btn primary">AI mapiraj stranicu</button>
+  </div>
+  <div id="fields" class="fields muted">Nema skeniranih polja.</div>
+
+  <div class="divider"></div>
+
+  <label>Job ID<input id="jobId" placeholder="npr. 3"></label>
+  <div class="row">
+    <label class="inline">Batch<input id="limit" type="number" min="1" max="50" value="10"></label>
+    <label class="inline"><input id="autoSubmit" type="checkbox"> auto-submit</label>
+  </div>
+  <label>Selector dugmeta (opcionalno)<input id="submitSelector" placeholder="button[type=submit]"></label>
+  <button id="btnRun" class="btn primary">Pokreni upis redaka</button>
+  <div class="row">
+    <button id="btnUndo" class="btn ghost">Undo zadnji batch</button>
+    <button id="btnSidePanel" class="btn ghost">Bočni panel</button>
+  </div>
+
+  <div id="log" class="log"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

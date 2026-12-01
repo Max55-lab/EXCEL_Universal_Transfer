@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Universal Importer — AI uvoz tabličnih podataka</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">UI</div>
+      <div>
+        <div class="brand-title">Universal Importer</div>
+        <div class="brand-sub">PDF / Excel / CSV → AI → bilo koji cilj</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="global-search">
+        <input id="globalSearch" placeholder="Pretraži poslove, retke, recepte…" aria-label="Pretraga">
+        <div id="searchResults" class="search-results" hidden></div>
+      </div>
+      <button class="btn btn-ghost" id="btnDashboard">Nadzorna ploča</button>
+      <button class="btn btn-ghost" id="btnTheme" title="Tamni / svijetli prikaz">◐</button>
+      <select id="langSelect" class="lang-select" aria-label="Jezik"><option value="hr">HR</option><option value="en">EN</option></select>
+      <button class="btn btn-ghost" id="btnHealth">Provjeri sustav</button>
+      <a class="btn btn-ghost" id="demoLink" href="/demo/target-form" target="_blank">Demo ciljna forma ↗</a>
+      <button class="mode-pill mode-button" id="btnAiSettings" title="Postavke AI modela">
+        <span class="mode-dot"></span><span id="aiMode">AI: DocumentAI</span><span class="mode-chevron">⚙</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <nav class="stepper" aria-label="Koraci">
+      <button class="step active" data-step="1"><span class="step-num">1</span><span id="step1">Izvor i cilj</span></button>
+      <div class="step-line"></div>
+      <button class="step" data-step="2"><span class="step-num">2</span><span id="step2">AI pregled i pravila</span></button>
+      <div class="step-line"></div>
+      <button class="step" data-step="3"><span class="step-num">3</span><span id="step3">Upis i izvještaj</span></button>
+    </nav>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <!-- KORAK 1 -->
+    <section class="view" id="view1">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>1. Izvor podataka</h2><p class="muted">Bilo koja tablica: PDF, Excel ili CSV. AI je čita i formatira.</p></div>
+            <span class="badge badge-soft">Upload</span>
+          </div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Odaberi datoteku za uvoz">
+            <div class="drop-icon">↥</div>
+            <div class="drop-title">Dovuci datoteku ovdje ili klikni</div>
+            <div class="drop-sub">.pdf, .xlsx, .xlsm, .csv, .tsv — do 20 MB</div>
+            <input type="file" id="fileInput" accept=".pdf,.xlsx,.xlsm,.csv,.tsv,.txt" hidden>
+          </div>
+          <div class="file-row" id="fileRow" hidden>
+            <span class="file-name" id="fileName">—</span>
+            <button class="btn-link" id="clearFile">ukloni</button>
+          </div>
+          <div class="form-row">
+            <label for="sheetSelect">List (sheet)</label>
+            <select id="sheetSelect"><option value="">Prvi list / auto-detekcija</option></select>
+          </div>
+          <div class="callout">
+            <strong>AI radi sam:</strong> prepoznaje stupce, tipove podataka i pravila iz samog izvora — bez obzira na to jesu li to studenti, narudžbe, inventar ili nešto sasvim drugo.
+          </div>
+          <div class="toolbar" style="margin-top:12px">
+            <button class="btn btn-outline" id="btnSample">Učitaj primjer</button>
+            <button class="btn btn-sm" id="btnPaste">Zalijepi iz Excela</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h2>2. Cilj i način povezivanja</h2><p class="muted">API, Google Sheets, demo forma ili bilo koja otvorena web stranica.</p></div>
+            <span class="badge badge-soft">Source</span>
+          </div>
+          <div class="form-row">
+            <label for="targetSelect">Ciljna aplikacija</label>
+            <select id="targetSelect"></select>
+          </div>
+          <div class="form-row" id="newTargetRow" hidden>
+            <label for="newTargetName">Naziv novog cilja</label>
+            <input id="newTargetName" placeholder="npr. Interni portal">
+            <span class="muted">Novi cilj bit će spremljen pri pokretanju mapiranja.</span>
+          </div>
+          <div class="form-row">
+            <label for="driverSelect">Način upisa</label>
+            <select id="driverSelect">
+              <option value="demo_form">Demo web forma (nema API-ja)</option>
+              <option value="api">API (URL + API ključ)</option>
+              <option value="google_sheets">Google Sheets</option>
+              <option value="browser_extension">Bilo koja web stranica (ekstenzija)</option>
+              <option value="desktop_agent">Lokalni Desktop Agent (drugi program na PC-u)</option>
+            </select>
+          </div>
+          <div class="form-row" id="urlRow" hidden>
+            <label for="targetUrl">URL cilja</label>
+            <input id="targetUrl" placeholder="https://portal.example.com/api/records">
+          </div>
+          <div id="apiDupBox" hidden>
+            <div class="form-row">
+              <label for="dupStrategy">Duplikati (API)</label>
+              <select id="dupStrategy">
+                <option value="create">Uvijek kreiraj novi zapis</option>
+                <option value="update">Ažuriraj postojeći zapis (lookup)</option>
+                <option value="skip">Preskoči ako zapis već postoji</option>
+              </select>
+            </div>
+            <div class="form-row" id="apiLookupRow" hidden>
+              <label for="lookupUrl">Lookup URL</label>
+              <input id="lookupUrl" placeholder="https://portal.example.com/api/records">
+              <span class="muted">Provjera postoji li zapis prije upisa. Više od jednog pogotka ⇒ red se označava greškom (fail-closed).</span>
+              <label for="lookupField">Lookup polje u odgovoru</label>
+              <input id="lookupField" placeholder="npr. email">
+              <label for="lookupSourceField">Izvorno polje s vrijednošću</label>
+              <input id="lookupSourceField" placeholder="npr. e-mail (opcionalno)">
+              <label for="lookupMethod">Lookup metoda</label>
+              <select id="lookupMethod"><option value="GET">GET</option><option value="POST">POST</option></select>
+            </div>
+            <div class="form-row" id="apiUpdateRow" hidden>
+              <label for="updateUrlTemplate">URL za ažuriranje</label>
+              <input id="updateUrlTemplate" placeholder="https://portal.example.com/api/records/{id}">
+              <label for="updateMethod">Metoda ažuriranja</label>
+              <select id="updateMethod"><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="POST">POST</option></select>
+              <label for="responseIdPath">Put do ID-a u odgovoru</label>
+              <input id="responseIdPath" placeholder="npr. data.id">
+            </div>
+          </div>
+          <div class="form-row" id="sheetsRow" hidden>
+            <label for="sheetUrlMirror">Google Sheets URL ili ID</label>
+            <input id="sheetUrlMirror" placeholder="https://docs.google.com/spreadsheets/d/..." aria-label="Google Sheets URL ili ID">
+            <span class="muted">Isti unos koristi se kao ciljni URL; kopiraj ID ili cijeli link tablice.</span>
+          </div>
+          <div class="form-row" id="sheetsTabRow" hidden>
+            <label for="sheetNameInput">List (tab)</label>
+            <input id="sheetNameInput" placeholder="Sheet1">
+          </div>
+          <div class="form-row" id="sheetsModeRow" hidden>
+            <label for="modeSelect">Način upisa u Sheets</label>
+            <select id="modeSelect">
+              <option value="append">Dodaj retke na postojeći list</option>
+              <option value="update">Ažuriraj po ključu (upsert)</option>
+              <option value="new">Stvori novu tablicu</option>
+            </select>
+          </div>
+          <div class="form-row" id="sheetsKeyRow" hidden>
+            <label for="sheetsKeyField">Ključno polje za update</label>
+            <input id="sheetsKeyField" placeholder="npr. naziv ili šifra">
+          </div>
+          <div class="form-row" id="agentRow" hidden>
+            <label for="agentUrl">Desktop Agent URL</label>
+            <input id="agentUrl" placeholder="http://127.0.0.1:8765">
+            <span class="muted">Pokreni <code>desktop_agent/agent.py</code> na istom računalu. Token (ako postoji) ide u polje ključa.</span>
+          </div>
+          <div class="form-row" id="agentWindowRow" hidden>
+            <label for="agentWindow">Naslov prozora ili hwnd</label>
+            <input id="agentWindow" placeholder="npr. ERP — Narudžbe  (ili broj hwnd)">
+          </div>
+          <div class="form-row" id="agentSubmitRow" hidden>
+            <label for="agentSubmitLabel">Gumb za potvrdu (opcionalno)</label>
+            <input id="agentSubmitLabel" placeholder="npr. Spremi">
+            <label class="check-line"><input type="checkbox" id="agentSubmit"> Klikni gumb nakon svakog retka</label>
+          </div>
+          <div class="form-row" id="keyRow" hidden>
+            <label for="apiKey" id="keyLabel">API ključ <span class="muted">(ostaje na serveru)</span></label>
+            <input id="apiKey" type="password" placeholder="ostavi prazno za postojeći ključ">
+            <span class="muted" id="keyHelp"></span>
+          </div>
+          <div class="form-row">
+            <label for="templateSelect">Predložak pravila</label>
+            <select id="templateSelect"></select>
+          </div>
+          <div class="form-row">
+            <label for="dedupeKey">Ključ za idempotnost <span class="muted">(zarezom odvojenih polja, opcionalno)</span></label>
+            <input id="dedupeKey" placeholder="npr. naziv, kategorija">
+            <span class="muted">Isti red neće se upisati dvaput u cilj. Koristi se i za Sheets update.</span>
+          </div>
+          <div class="form-row">
+            <label for="autoApprove">Automatsko odobravanje AI-ja</label>
+            <select id="autoApprove">
+              <option value="off">Isključeno — svaki red ručno potvrđujem</option>
+              <option value="high">Samo visoka sigurnost (high)</option>
+              <option value="medium">Visoka i srednja sigurnost</option>
+            </select>
+          </div>
+          <label class="check-line"><input type="checkbox" id="dryRun"> Samo simulacija upisa (dry-run)</label>
+          <div class="toolbar">
+            <button class="btn btn-outline" id="btnTestTarget">Testiraj vezu</button>
+            <button class="btn btn-sm" id="btnNewTarget">Novi cilj</button>
+            <button class="btn btn-sm" id="btnGoogleHeader" hidden>Učitaj zaglavlje</button>
+            <button class="btn btn-sm" id="btnAgentWindows" hidden>Popis prozora</button>
+            <button class="btn btn-sm" id="btnAgentScan" hidden>Skeniraj kontrole</button>
+          </div>
+          <div id="testResult" class="test-result" hidden></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div><h2>3. Pravila i ciljna shema</h2><p class="muted">Translation layer — AI čita ovo prije odluke.</p></div>
+          <button class="btn-link" id="btnToggleAdvanced">Prikaži / sakrij napredno</button>
+        </div>
+        <div class="grid-2" id="advancedBox">
+          <div>
+            <div class="form-row">
+              <label for="rulesText">Pravila transformacije (najviši prioritet)</label>
+              <textarea id="rulesText" rows="7" placeholder="npr. 90-100 -> 5&#10;ili ostavi prazno — AI zaključuje iz podataka"></textarea>
+            </div>
+            <div class="form-row">
+              <label for="extraText">Dodatne upute</label>
+              <textarea id="extraText" rows="4">Mapiraj stupce prema ciljnoj shemi. Ne izmišljaj podatke. Nejasne retke označi za provjeru.</textarea>
+            </div>
+          </div>
+          <div>
+            <div class="form-row">
+              <label for="schemaText">Ciljna shema (JSON)</label>
+              <textarea id="schemaText" rows="8">[]</textarea>
+            </div>
+            <div class="form-row">
+              <label for="aliasesText">Alias i kolona (JSON)</label>
+              <textarea id="aliasesText" rows="4">{}</textarea>
+            </div>
+            <div class="form-row">
+              <label for="validationText">Validacija polja i cross-rule (JSON)</label>
+              <textarea id="validationText" rows="5">{"fields":{},"cross_rules":[]}</textarea>
+              <span class="muted">npr. {"fields":{"kolicina":{"type":"number","min":0}},"cross_rules":[{"if":{"field":"status","op":"==","value":"aktivan"},"then":{"field":"kolicina","op":">","value":0},"severity":"error","message":"Aktivan zapis mora imati količinu"}]}</span>
+              <button class="btn btn-sm" id="btnRuleBuilder">Otvori uređivač pravila</button>
+            </div>
+            <div class="form-row">
+              <label for="writeMode">Ponašanje kod već postojećeg zapisa</label>
+              <select id="writeMode">
+                <option value="append">Dodaj novi red (preskoči duplikat)</option>
+                <option value="upsert">Ažuriraj po ključu (upsert)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="conflictText">Pravila sukoba po polju (JSON)</label>
+              <textarea id="conflictText" rows="3">{"__default__":"overwrite"}</textarea>
+              <span class="muted">overwrite · keep_existing · only_if_empty · max · min · concat</span>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <select id="recipeSelect" aria-label="Recept"><option value="">— odaberi recept —</option></select>
+          <button class="btn btn-sm" id="btnApplyRecipe">Primijeni recept</button>
+          <button class="btn btn-sm" id="btnSaveRecipe">Spremi recept iz posla</button>
+        </div>
+        <div class="form-row" id="adapterRow">
+          <label for="adapterSelect">Uvezi workflow iz vanjskog alata (clean-room adapter)</label>
+          <select id="adapterSelect"><option value="">— odaberi izvor —</option></select>
+          <textarea id="adapterPayload" rows="4" placeholder="Zalijepi n8n / Automa / Airbyte / Mage JSON ili TagUI / Robot Framework tekst"></textarea>
+          <button class="btn btn-sm" id="btnImportAdapter">Uvezi kao nacrt pravila</button>
+          <span class="muted">Prenose se samo tvoja pravila i konfiguracija — ne kopira se tuđi izvorni kod.</span>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-primary btn-lg" id="btnAnalyze">Pokreni AI mapiranje →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KORAK 2 -->
+    <section class="view" id="view2" hidden>
+      <div class="card">
+        <div class="card-head">
+          <div><h2>AI plan — pregled prije upisa</h2><p class="muted">Human-in-the-loop: ništa se ne upisuje dok ne potvrdiš.</p></div>
+          <span class="badge" id="aiSourceBadge">—</span>
+        </div>
+        <div class="toolbar">
+          <input id="rowSearch" placeholder="Pretraži retke ovog uvoza…" aria-label="Pretraga redaka" style="flex:1">
+        </div>
+        <div class="card mapping-card">
+          <div class="card-head"><div><h2>Mapiranje stupaca (povuci i ispusti)</h2><p class="muted">Povuci izvorni stupac na ciljno polje. Promjena se primjenjuje na sve retke.</p></div>
+            <button class="btn btn-sm" id="btnApplyMapping">Primijeni mapiranje</button></div>
+          <div class="mapping-grid"><div id="mappingSource" class="chip-list"></div><div id="mappingTargets" class="chip-list"></div></div>
+        </div>
+        <div class="toolbar">
+          <div class="filters" role="group">
+            <button class="filter active" data-filter="all">Sve</button>
+            <button class="filter" data-filter="review">Samo za provjeru</button>
+            <button class="filter" data-filter="skipped">Preskočeno</button>
+            <button class="filter" data-filter="failed">Greška</button>
+          </div>
+          <div class="bulk">
+            <button class="btn btn-sm" id="btnApproveAll">Odobri odabrane</button>
+            <button class="btn btn-sm" id="btnSkipSelected">Preskoči odabrane</button>
+            <button class="btn btn-sm" id="btnRevokeSelected">Vrati na provjeru</button>
+            <button class="btn btn-sm" id="btnSaveEdits">Spremi izmjene</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="reviewTable">
+            <thead><tr>
+              <th class="col-check"><input type="checkbox" id="checkAll"></th>
+              <th>Red</th><th>Izvor (dokument)</th><th>Status</th><th>Confidence</th>
+              <th>Vrijednosti koje će se upisati</th><th>Obrazloženje / upozorenje</th>
+            </tr></thead>
+            <tbody id="reviewBody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="rowsPager" hidden>
+          <span id="rowsPagerInfo" class="muted"></span>
+          <span>
+            <button class="btn btn-sm" id="btnMoreRows">Učitaj još 200</button>
+            <button class="btn btn-sm" id="btnAllRows">Prikaži sve</button>
+          </span>
+        </div>
+        <div class="card-actions between">
+          <button class="btn btn-ghost" id="btnBack1">← Natrag na izvor</button>
+          <button class="btn btn-primary btn-lg" id="btnGoExecute">Potvrdi i kreni na upis →</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Pitaj AI o ovom uvozu</h2><p class="muted">Offline odgovori: zašto je red preskočen, mapiranje, sigurnost, greške.</p></div>
+          <button class="btn btn-sm" id="btnDiff">Prikaži diff</button></div>
+        <div class="toolbar">
+          <input id="aiQuestion" placeholder="npr. Zašto je preskočen red 3? Mapiraj stupce koji sadrže cijenu na cijena" style="flex:1">
+          <button class="btn btn-sm" id="btnAskAi">Pitaj</button>
+        </div>
+        <div class="test-result" id="aiAnswer" hidden></div>
+        <div class="table-wrap" id="diffWrap" hidden><table class="table"><thead><tr>
+          <th>Red</th><th>Izvor</th><th>AI prijedlog</th><th>Konačno / validacija</th><th>Greške</th>
+        </tr></thead><tbody id="diffBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- KORAK 3 -->
+    <section class="view" id="view3" hidden>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>Izvršavanje</h2><p class="muted">Upis red po red, uz log i pauzu između redaka.</p></div><span class="badge" id="execStatus">spreman</span></div>
+          <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+          <div class="progress-meta"><span id="progressText">0 / 0</span><span id="driverText">—</span></div>
+          <div class="card-actions">
+            <button class="btn btn-primary btn-lg" id="btnExecute">Pokreni upis</button>
+            <button class="btn btn-outline" id="btnCancelJob" hidden>Prekini posao</button>
+            <button class="btn btn-outline" id="btnDryRun">Simulacija upisa</button>
+            <button class="btn btn-outline" id="btnRetry" hidden>Ponovi neuspjele</button>
+            <label class="field">Rok (s) <input type="number" id="jobTimeout" value="900" min="1" max="86400"></label>
+          </div>
+          <div class="toolbar">
+            <span class="badge" id="undoContract">Undo: —</span>
+            <button class="btn btn-sm" id="btnUndo">Vrati stanje prije upisa</button>
+            <button class="btn btn-sm" id="btnReplay">Ponovi uvoz</button>
+            <button class="btn btn-sm" id="btnVerifyAudit">Provjeri audit lanac</button>
+            <button class="btn btn-sm" id="btnAgentStatus" hidden>Status agenta</button>
+            <button class="btn btn-sm" id="btnAgentPause" hidden>Pauziraj agenta</button>
+            <button class="btn btn-sm" id="btnAgentResume" hidden>Nastavi agenta</button>
+            <button class="btn btn-sm" id="btnAgentShot" hidden>Screenshot</button>
+          </div>
+          <div class="test-result" id="execExtra" hidden></div>
+          <div class="hint" id="extensionHint" hidden>
+            Ekstenzija povlači odobrene retke sama. Otvori ciljnu stranicu i u ekstenziji klikni „Pokreni upis“.
+          </div>
+          <div class="hint" id="desktopHint" hidden>
+            Desktop Agent upisuje u otvoreni prozor lokalnog programa na tvom računalu. Provjeri da je prozor vidljiv.
+          </div>
+        </div>
+        <div class="card report-card">
+          <div class="card-head">
+            <div>
+              <h2>Izvještaj i revizijski trag</h2>
+              <p class="muted" id="reportMeta">Što je upisano, što preskočeno i zašto.</p>
+            </div>
+            <span class="badge badge-soft" id="reportModel">—</span>
+          </div>
+          <div class="stats" id="stats"></div>
+          <div class="insight" id="aiInsight" hidden></div>
+          <div class="section-label">Revizijski trag</div>
+          <div class="log-list" id="logList"><div class="muted">Još nema događaja.</div></div>
+          <div class="report-actions">
+            <a class="btn btn-primary btn-sm" id="btnFullReport" href="#" target="_blank">Otvori puni izvještaj ↗</a>
+            <button class="btn btn-sm" id="btnPrintReport">Ispiši / PDF</button>
+            <a class="btn btn-sm" id="btnExport" href="#">Preuzmi CSV ↧</a>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Demo cilj — uživo</h2><p class="muted">Prikaz stanja demo forme; pravi ciljevi (API / Sheets / web) dobivaju podatke izravno.</p></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Naziv</th><th>Kategorija</th><th>Količina</th><th>Cijena</th><th>Status</th><th>Upisano</th></tr></thead>
+          <tbody id="demoStateBody"><tr><td colspan="7" class="muted">Nema upisa.</td></tr></tbody></table></div>
+      </div>
+      <div class="card-actions between"><button class="btn btn-ghost" id="btnBack2">← Natrag na pregled</button>
+        <button class="btn btn-outline" id="btnResetDemo">Obriši demo ciljnu formu</button></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Univerzalno · domen-agnostično · AI u centru · deterministička validacija · audit trag</span>
+    <span id="footerJob">—</span>
+  </footer>
+
+  <!-- Postavke besplatnog AI modela -->
+  <div class="modal" id="aiModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+      <div class="card-head">
+        <div><h2 id="aiModalTitle">AI model</h2><p class="muted">Besplatni model koji čita tvoje dokumente.</p></div>
+        <button class="btn btn-ghost" id="btnCloseAi" aria-label="Zatvori">✕</button>
+      </div>
+      <div class="model-status" id="aiModalStatus"></div>
+      <div class="form-row">
+        <label for="aiProvider">Model</label>
+        <select id="aiProvider"><option value="">DocumentAI 1.0 — ugrađeni, bez ključa (preporučeno)</option></select>
+      </div>
+      <div id="aiKeyRow" hidden>
+        <div class="form-row">
+          <label for="aiKey">API ključ (besplatni tier)</label>
+          <input id="aiKey" type="password" placeholder="Ključ se sprema samo na tvom serveru">
+          <span class="muted" id="aiKeyHint"></span>
+        </div>
+        <div class="form-row">
+          <label for="aiModelName">Naziv modela</label>
+          <input id="aiModelName">
+        </div>
+        <div class="form-row">
+          <label for="aiEndpoint">Endpoint</label>
+          <input id="aiEndpoint">
+        </div>
+      </div>
+      <div class="callout" id="aiInfo">
+        Ugrađeni DocumentAI radi odmah — bez ključa i bez interneta. Za pravi neuralni
+        model odaberi Gemini, OpenRouter ili Groq i zalijepi besplatni ključ.
+      </div>
+      <div class="card-actions between">
+        <button class="btn btn-ghost" id="btnClearAiKey">Koristi samo DocumentAI</button>
+        <button class="btn btn-primary" id="btnSaveAi">Spremi model</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ulazni konektori -->
+  <div class="modal" id="ingestModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="ingestTitle">
+      <div class="card-head"><div><h2 id="ingestTitle">Ulazni konektori</h2><p class="muted">Email, cloud, webhook i nadzirana mapa — svi stvaraju novi posao.</p></div>
+        <button class="btn btn-ghost" id="btnCloseIngest" aria-label="Zatvori">✕</button></div>
+      <div class="form-row"><label for="ingestMode">Izvor</label>
+        <select id="ingestMode">
+          <option value="email">IMAP email (privitci)</option>
+          <option value="url">URL / datoteka</option>
+          <option value="drive">Google Drive</option>
+          <option value="dropbox">Dropbox</option>
+          <option value="s3">S3</option>
+          <option value="webhook">Webhook — ručni retci (JSON)</option>
+          <option value="watch">Watch folder</option>
+        </select>
+      </div>
+      <div id="ingestFields"></div>
+      <div class="card-actions between">
+        <button class="btn btn-outline" id="btnIngestTest" hidden>Testiraj vezu</button>
+        <button class="btn btn-primary" id="btnIngestRun">Pokreni uvoz</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zalijepi iz Excela -->
+  <div class="modal" id="pasteModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+      <div class="card-head"><div><h2 id="pasteTitle">Zalijepi tablicu iz Excela</h2><p class="muted">Kopiraj raspon u Excelu i zalijepi ovdje — prvi red je zaglavlje.</p></div>
+        <button class="btn btn-ghost" id="btnClosePaste" aria-label="Zatvori">✕</button></div>
+      <div class="form-row"><textarea id="pasteText" rows="12" placeholder=" stupac1&#9;stupac2&#10;vrijednost1&#9;vrijednost2"></textarea></div>
+      <div class="card-actions"><button class="btn btn-primary" id="btnPasteApply">Koristi kao izvor</button></div>
+    </div>
+  </div>
+
+  <!-- Uređivač validacijskih pravila -->
+  <div class="modal" id="rulesModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <div class="card-head"><div><h2 id="rulesTitle">Uređivač pravila</h2><p class="muted">Bez JSON-a — pravila se sama pretvaraju u ispravan format.</p></div>
+        <button class="btn btn-ghost" id="btnCloseRules" aria-label="Zatvori">✕</button></div>
+      <div class="form-row"><label for="ruleField">Polje</label><input id="ruleField" placeholder="npr. kolicina"></div>
+      <div class="grid-2">
+        <div class="form-row"><label for="ruleType">Tip</label>
+          <select id="ruleType"><option value="">—</option><option value="number">number</option><option value="text">text</option><option value="date">date</option><option value="email">email</option><option value="bool">bool</option></select></div>
+        <div class="form-row"><label for="ruleRequired">Obavezno</label>
+          <select id="ruleRequired"><option value="0">ne</option><option value="1">da</option></select></div>
+        <div class="form-row"><label for="ruleMin">Minimum</label><input id="ruleMin"></div>
+        <div class="form-row"><label for="ruleMax">Maksimum</label><input id="ruleMax"></div>
+        <div class="form-row"><label for="rulePattern">Regex</label><input id="rulePattern"></div>
+        <div class="form-row"><label for="ruleAllowed">Dopuštene vrijednosti (zarezom)</label><input id="ruleAllowed"></div>
+      </div>
+      <div class="card-actions"><button class="btn btn-outline" id="btnAddFieldRule">Dodaj pravilo za polje</button></div>
+      <div class="section-label">Cross-rule (ako → onda)</div>
+      <div class="grid-2">
+        <div class="form-row"><label for="crossIfField">Ako polje</label><input id="crossIfField"></div>
+        <div class="form-row"><label for="crossIfOp">Uvjet</label>
+          <select id="crossIfOp"><option value="==">==</option><option value="!=">!=</option><option value=">">&gt;</option><option value="<">&lt;</option><option value="contains">contains</option></select></div>
+        <div class="form-row"><label for="crossIfValue">Vrijednost</label><input id="crossIfValue"></div>
+        <div class="form-row"><label for="crossThenField">Onda polje</label><input id="crossThenField"></div>
+        <div class="form-row"><label for="crossThenOp">Provjera</label>
+          <select id="crossThenOp"><option value=">">&gt;</option><option value=">=">&gt;=</option><option value="<">&lt;</option><option value="==">==</option><option value="!=">!=</option></select></div>
+        <div class="form-row"><label for="crossThenValue">Vrijednost</label><input id="crossThenValue"></div>
+      </div>
+      <div class="form-row"><label for="crossMessage">Poruka</label><input id="crossMessage"></div>
+      <div class="card-actions between"><button class="btn btn-outline" id="btnAddCrossRule">Dodaj cross-rule</button>
+        <button class="btn btn-primary" id="btnSaveRules">Spremi pravila</button></div>
+      <div class="test-result" id="rulesPreview" hidden></div>
+    </div>
+  </div>
+
+  <!-- Nadzorna ploča -->
+  <div class="modal" id="dashboardModal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="dashboardTitle">
+      <div class="card-head"><div><h2 id="dashboardTitle">Nadzorna ploča</h2><p class="muted">Svi poslovi, statusi i modeli na jednom mjestu.</p></div>
+        <button class="btn btn-ghost" id="btnCloseDashboard" aria-label="Zatvori">✕</button></div>
+      <div id="dashboardBody" class="dashboard-body"><div class="muted">Učitavam…</div></div>
+    </div>
+  </div>
+
+  <!-- Prijava (samo kad je UI_AUTH_ENABLED=1) -->
+  <div class="modal" id="loginModal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div class="card-head"><div><h2 id="loginTitle">Prijava</h2><p class="muted">Postavi UI_ADMIN_PASSWORD pri prvom pokretanju.</p></div></div>
+      <div class="form-row"><label for="loginUser">Korisnik</label><input id="loginUser" value="admin"></div>
+      <div class="form-row"><label for="loginPass">Lozinka</label><input id="loginPass" type="password"></div>
+      <div class="card-actions"><button class="btn btn-primary" id="btnLogin">Prijavi se</button></div>
+    </div>
+  </div>
+
+  <button class="btn btn-ghost" id="btnIngest" style="position:fixed;bottom:16px;right:16px;z-index:5">Ulazni konektori</button>
+  <script src="{{ url_for('static', filename='i18n.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

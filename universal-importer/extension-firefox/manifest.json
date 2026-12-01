@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Universal Importer — ciljni upis (Firefox)",
+  "version": "1.0.0",
+  "description": "Čita polja ciljne stranice, šalje ih backendu i upisuje odobrene retke.",
+  "permissions": ["storage", "activeTab", "scripting", "sidebarAction"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "scripts": ["background.js"] },
+  "action": { "default_popup": "popup/popup.html", "default_title": "Universal Importer" },
+  "sidebar_action": { "default_panel": "panel/panel.html", "default_title": "Universal Importer" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["utils/field-filler.js", "content.js"], "run_at": "document_idle" }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "universal-importer@local",
+      "strict_min_version": "115.0"
+    }
+  }
+}

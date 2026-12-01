@@ -1,0 +1,23 @@
+# Local runtime/data — never commit secrets or databases
+data/
+*.db
+*.sqlite
+*.sqlite3
+.secret_key
+.env
+.env.*
+run.log
+run.err.log
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db

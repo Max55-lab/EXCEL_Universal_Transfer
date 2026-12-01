@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Izvještaj o uvozu #{{ job_id }} — Universal Importer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='report.css') }}">
+</head>
+<body>
+  {% macro pill(status) -%}
+    {% set labels = {'approved':'Odobreno','filled':'Upisano','failed':'Greška','skipped':'Preskočeno','needs_review':'Za provjeru','pending':'Pending'} %}
+    <span class="pill {{ status or 'pending' }}">{{ labels.get(status, status or 'Pending') }}</span>
+  {%- endmacro %}
+
+  <div class="page">
+    <header class="report-header">
+      <div class="identity">
+        <div class="mark">UI</div>
+        <div>
+          <div class="brand">Universal Importer</div>
+          <div class="tagline">AI izvještaj o uvozu podataka</div>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <div class="doc-no">Izvještaj br. {{ job_id }}</div>
+        <div class="doc-date">{{ (job.job.updated_at or job.job.created_at or '')[:19] | replace('T', ' ') }}</div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1>Uvoz je završen</h1>
+      <p>
+        <strong>{{ document.get('kind') or 'Dokument' }}</strong>
+        <span class="sep">·</span> {{ document.get('filename') or job.job.source_filename or 'nepoznat izvor' }}
+        <span class="sep">·</span> cilj: {{ (job.target or {}).get('name') or 'demo aplikacija' }}
+      </p>
+      <div class="hero-chips">
+        <span class="chip chip-ai">🤖 {{ summary.get('model') or job.job.ai_source or 'DocumentAI 1.0' }}</span>
+        {% if summary.get('auto_formatted') %}<span class="chip chip-auto">✦ Samo formatiranje</span>{% endif %}
+        <span class="chip">Status: {{ job.job.status }}</span>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Sažetak">
+      {% set total = counts.values() | sum %}
+      {% set done = (counts.get('filled', 0) + counts.get('failed', 0) + counts.get('skipped', 0)) %}
+      <div class="kpi"><span class="kpi-icon neutral">▤</span><b>{{ total }}</b><span>Ukupno redaka</span></div>
+      <div class="kpi"><span class="kpi-icon good">◉</span><b>{{ counts.get('approved', 0) }}</b><span>Odobreno</span></div>
+      <div class="kpi"><span class="kpi-icon good">✓</span><b>{{ counts.get('filled', 0) }}</b><span>Upisano</span></div>
+      <div class="kpi"><span class="kpi-icon warn">◷</span><b>{{ counts.get('needs_review', 0) }}</b><span>Za provjeru</span></div>
+      <div class="kpi"><span class="kpi-icon neutral">⊘</span><b>{{ counts.get('skipped', 0) }}</b><span>Preskočeno</span></div>
+      <div class="kpi"><span class="kpi-icon bad">!</span><b>{{ counts.get('failed', 0) }}</b><span>Greška</span></div>
+    </section>
+
+    <section class="progress-block">
+      <div class="progress-head"><span>Napredak upisa</span><b>{{ done }} / {{ total }}</b></div>
+      <div class="progress"><div class="progress-fill" style="width:{% if total %}{{ (done / total * 100) | round | int }}{% else %}0{% endif %}%"></div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Što je AI prepoznao</h2><p>Analiza izvora i odluke donesene prije upisa.</p></div>
+        <span class="quality">Kvaliteta analize: <b>{{ document.get('quality', 0) }}%</b></span>
+      </div>
+      <div class="facts">
+        <div><span>Tip dokumenta</span><b>{{ document.get('kind') or '—' }}</b></div>
+        <div><span> stupaca / redaka</span><b>{{ document.get('column_count', 0) }} / {{ document.get('row_count', 0) }}</b></div>
+        <div><span>Popunjenih redaka</span><b>{{ document.get('filled_rows', 0) }}</b></div>
+        <div><span>Model odlučivanja</span><b>{{ summary.get('model') or 'DocumentAI 1.0' }}</b></div>
+      </div>
+      {% if document.get('columns') %}
+      <div class="columns"><span>Prepoznati stupci:</span> {{ document.columns | join(' · ') }}</div>
+      {% endif %}
+      {% if notes %}
+      <ul class="notes">
+        {% for note in notes %}<li>{{ note }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Pravila transformacije</h2><p>AI ih je izračunao iz odnosa prisutnih u samom izvoru.</p></div>
+        {% if summary.get('auto_formatted') %}<span class="tag tag-auto">Automatski zaključeno</span>{% else %}<span class="tag">Predložak</span>{% endif %}
+      </div>
+      <div class="rules-grid">
+        <div>
+          <div class="subhead">Pravila transformacije</div>
+          <pre class="rules">{{ rules or 'Nema pravila — izravno mapiranje.' }}</pre>
+        </div>
+        <div>
+          <div class="subhead">Izračunata pravila</div>
+          {% if document.get('grade_scale') %}
+          <table class="mini-table">
+            <thead><tr><th>Vrijednost</th><th>Min</th><th>Max</th><th>Primjera</th></tr></thead>
+            <tbody>
+              {% for item in document.grade_scale %}
+              <tr><td><b>{{ item.grade }}</b></td><td>{{ item.min }}</td><td>{{ item.max }}</td><td>{{ item.count }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}<p class="empty">Izvor nema jasan odnos broj → kategorija.</p>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Rezultati po recima</h2><p>Vrijednosti koje su poslane u ciljnu aplikaciju.</p></div>
+        <a class="link-print" href="/api/jobs/{{ job_id }}/export">Preuzmi CSV ↧</a>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead>
+            <tr>
+              <th>#</th>
+              {% for col in source_columns %}<th>{{ col }}</th>{% endfor %}
+              {% for col in target_columns if col not in source_columns %}<th>{{ col }} (cilj)</th>{% endfor %}
+              <th>Status</th><th>Obrazloženje</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in job.rows %}
+            {% set raw = row.raw_row %}
+            <tr>
+              <td class="num">{{ row.source_row_number }}</td>
+              {% for col in source_columns %}<td>{{ raw.get(col, '—') }}</td>{% endfor %}
+              {% for col in target_columns if col not in source_columns %}<td><b>{{ row.mapped_payload.get(col, '—') }}</b></td>{% endfor %}
+              <td>{{ pill(row.status) }}</td>
+              <td class="reason">{{ row.anomaly_warning or row.reason or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h2>Revizijski trag</h2><p>Kronološki zapis svih događaja u ovom poslu.</p></div></div>
+      <ol class="timeline">
+        {% for log in job.logs | reverse %}
+        <li>
+          <time>{{ (log.created_at or '')[11:19] }}</time>
+          <div><b>{{ log.event | replace('_', ' ') }}</b>
+            {% if log.detail %}<span>{{ log.detail | string | truncate(160) }}</span>{% endif %}
+          </div>
+        </li>
+        {% else %}<li><div>Nema događaja.</div></li>{% endfor %}
+      </ol>
+    </section>
+
+    <footer class="report-footer">
+      <span>Universal Importer · AI u centru · deterministička validacija · audit trag</span>
+      <span>Posao #{{ job_id }} · generirano {{ (job.job.updated_at or '')[:19] | replace('T', ' ') }}</span>
+    </footer>
+  </div>
+
+  <div class="no-print actions">
+    <button onclick="window.print()">Ispiši / spremi kao PDF</button>
+    <a href="/api/jobs/{{ job_id }}/export">Preuzmi CSV</a>
+    <a href="/">Natrag na aplikaciju</a>
+  </div>
+  {% if request.args.get('print') %}<script>window.addEventListener('load', () => window.print());</script>{% endif %}
+</body>
+</html>

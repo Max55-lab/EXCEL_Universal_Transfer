@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Universal Importer — panel</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="head">
+    <div class="logo">UI</div>
+    <div><div class="title">Universal Importer</div><div class="sub">Status i brze radnje</div></div>
+  </div>
+
+  <div id="status" class="status">Učitavam…</div>
+  <div id="provenance" class="provenance muted">Nema zadnjeg upisa.</div>
+
+  <div class="grid">
+    <div class="kv"><span>Backend URL</span><strong id="baseUrl">—</strong></div>
+    <div class="kv"><span>Token</span><strong id="tokenStatus">—</strong></div>
+    <div class="kv"><span>Job ID</span><strong id="jobId">—</strong></div>
+    <div class="kv"><span>Target ID</span><strong id="targetId">—</strong></div>
+    <div class="kv"><span>Skenirano polja</span><strong id="scanCount">—</strong></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <label>AI mapa — napomene</label>
+  <pre id="aiNotes" class="box muted">Nema AI mape.</pre>
+
+  <label>Posljednji batch</label>
+  <div id="batchResults" class="box muted">Nema rezultata.</div>
+
+  <div class="row">
+    <button id="btnPing" class="btn ghost">PING</button>
+    <button id="btnScan" class="btn ghost">SCAN_FIELDS</button>
+  </div>
+  <div class="row">
+    <button id="btnMap" class="btn ghost">AI_MAP</button>
+    <button id="btnRun" class="btn primary">RUN_BATCH</button>
+  </div>
+  <button id="btnUndo" class="btn">UNDO zadnji batch</button>
+
+  <div id="log" class="log"></div>
+  <script src="panel.js"></script>
+</body>
+</html>

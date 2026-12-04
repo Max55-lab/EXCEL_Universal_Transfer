@@ -58,6 +58,9 @@ from services.google_sheets import (
     write_document as sheets_write_document,
 )
 from services.pdf_import import parse_pdf
+from services.export_formats import (
+    FORMATS as EXPORT_FORMATS, columns_from_rows, export_bytes,
+)
 from services.job_queue import JobQueue
 from services.streaming_import import iter_table_rows
 from services.conflict import describe as conflict_description, is_upsert, merge_payload
@@ -846,6 +849,20 @@ def record_request_metrics(response):
         telemetry.REQUEST_METRICS.observe(
             request.path, response.status_code, time.perf_counter() - started
         )
+    # Zajednička sigurnosna zaglavlja (OWASP preporuke). demo_form.html koristi
+    # inline skriptu pa je script-src zasad 'unsafe-inline'; frame-ancestors,
+    # base-uri i object-src ipak sprječavaju klasične clickjacking/XSS vektore.
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        "font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+        "base-uri 'self'; frame-ancestors 'none'",
+    )
     return response
 
 
@@ -5005,6 +5022,86 @@ def api_export(job_id: int):
     data = output.getvalue().encode("utf-8-sig")
     return send_file(io.BytesIO(data), mimetype="text/csv", as_attachment=True,
                      download_name=f"import_{job_id}_izvjestaj.csv")
+
+
+@app.get("/api/convert/formats")
+def api_convert_formats():
+    """Popis izlaznih formata (PDF, XLSX, ODS, CSV, JSON, XML)."""
+    return jsonify({"items": [
+        {"key": key, **info} for key, info in EXPORT_FORMATS.items()
+    ]})
+
+
+@app.post("/api/convert")
+def api_convert():
+    """Pretvori uploadani Excel/CSV/PDF u traženi izlazni format.
+
+    Koristi isti sigurnosni lanac kao i uvoz: malware skeniranje, openpyxl /
+    pypdf / pdfplumber parsiranje i reportlab/odfpy za izlaz. Tajne i tuđi
+    izvorni kod se ne prenose; sve se događa lokalno na serveru.
+    """
+    fmt = str(request.form.get("format") or "pdf").lower().strip()
+    if fmt not in EXPORT_FORMATS:
+        return jsonify({"error": f"Nepodržan format: {fmt}."}), 400
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Nedostaje datoteka."}), 400
+    data = upload.read()
+    scan = scan_bytes(data, upload.filename)
+    if not scan["ok"]:
+        return jsonify({"error": "Datoteka nije prošla sigurnosnu provjeru: "
+                        + "; ".join(scan["findings"][:5])}), 400
+    try:
+        rows, _columns, sheet = parse_table(data, upload.filename)
+    except Exception as exc:
+        return jsonify({"error": f"Datoteka se ne može pročitati: {exc}"}), 400
+    if not rows:
+        return jsonify({"error": "U datoteci nema tabličnih redaka."}), 400
+    title = f"Pretvorba: {upload.filename}"
+    if sheet:
+        title += f" ({sheet})"
+    try:
+        payload, mimetype, ext = export_bytes(rows, fmt, title=title)
+    except Exception as exc:
+        return jsonify({"error": f"Izvoz nije uspio: {exc}"}), 500
+    audit(None, "file_converted", {"source": upload.filename, "format": fmt,
+                                   "rows": len(rows)})
+    return send_file(io.BytesIO(payload), mimetype=mimetype, as_attachment=True,
+                     download_name=f"convert_{fmt}.{ext}")
+
+
+@app.get("/api/jobs/<int:job_id>/download")
+def api_job_download(job_id: int):
+    """Preuzmi obrađeni posao u PDF/XLSX/ODS/CSV/JSON/XML formatu."""
+    payload = job_payload(job_id)
+    if not payload:
+        return jsonify({"error": "Posao ne postoji."}), 404
+    fmt = str(request.args.get("format") or "pdf").lower().strip()
+    if fmt not in EXPORT_FORMATS:
+        return jsonify({"error": f"Nepodržan format: {fmt}."}), 400
+    rows: list[dict[str, Any]] = []
+    for row in payload["rows"]:
+        merged: dict[str, Any] = {
+            "source_row": row["source_row_number"],
+            "status": row["status"],
+            "needs_review": row["needs_review"],
+            "reason": row["reason"] or "",
+            "error_message": row["error_message"] or "",
+        }
+        mapped = row.get("mapped_payload") or {}
+        if isinstance(mapped, dict):
+            merged.update(mapped)
+        rows.append(merged)
+    try:
+        data, mimetype, ext = export_bytes(
+            rows, fmt, title=f"Uvoz #{job_id}",
+            columns=["source_row", "status", "needs_review", "reason", "error_message"]
+                    + columns_from_rows(rows),
+        )
+    except Exception as exc:
+        return jsonify({"error": f"Izvoz nije uspio: {exc}"}), 500
+    return send_file(io.BytesIO(data), mimetype=mimetype, as_attachment=True,
+                     download_name=f"import_{job_id}.{ext}")
 
 
 def production_security_issues(host: str | None = None) -> list[str]:

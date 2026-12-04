@@ -30,6 +30,30 @@ async function api(url, opts = {}) {
   if (!r.ok) throw new Error(data.error || `Greška ${r.status}`);
   return data;
 }
+
+/* Preuzimanje datoteke uz CSRF token i lokalni blob URL (bez vanjskih CDN-ova). */
+async function downloadFile(url, opts = {}) {
+  const method = (opts.method || 'GET').toUpperCase();
+  if (['POST','PUT','PATCH','DELETE'].includes(method)) {
+    const token = cookie('ui_csrf');
+    if (token) opts.headers = { ...(opts.headers || {}), 'X-CSRF-Token': token };
+  }
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    throw new Error(data.error || `Greška ${r.status}`);
+  }
+  const blob = await r.blob();
+  const match = /filename="?([^";]+)"?/i.exec(r.headers.get('content-disposition') || '');
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = match ? match[1] : 'download';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
 function goStep(n) {
   [1,2,3].forEach(i => { $('view' + i).hidden = (i !== n); });
   document.querySelectorAll('.step').forEach(b => b.classList.toggle('active', Number(b.dataset.step) === n));
@@ -72,7 +96,38 @@ async function loadConfig() {
   $('aiMode').textContent = h.checks.find(c => c.name === 'AI model')?.detail?.split(' — ')[0] || 'AI: DocumentAI';
   await loadAiModels();
   await loadAdapters();
+  await loadFormats();
 }
+
+async function loadFormats() {
+  try {
+    const r = await api('/api/convert/formats');
+    const opts = (r.items || []).map(x => `<option value="${esc(x.key)}">${esc(x.label)}</option>`).join('');
+    $('convertFormat').innerHTML = opts;
+    $('downloadFormat').innerHTML = opts;
+    $('convertFormat').value = 'pdf';
+    $('downloadFormat').value = 'pdf';
+  } catch (e) { /* formati su opcionalni */ }
+}
+
+$('btnConvert').addEventListener('click', async () => {
+  if (!S.file) { toast('Prvo odaberi datoteku za pretvorbu.'); return; }
+  const fd = new FormData();
+  fd.append('file', S.file);
+  fd.append('format', $('convertFormat').value);
+  try {
+    await downloadFile('/api/convert', { method: 'POST', body: fd });
+    toast('Datoteka je pretvorena i preuzeta.');
+  } catch (e) { toast(e.message); }
+});
+
+$('btnDownloadJob').addEventListener('click', async () => {
+  if (!S.jobId) { toast('Prvo pokreni uvoz.'); return; }
+  try {
+    await downloadFile(`/api/jobs/${S.jobId}/download?format=${encodeURIComponent($('downloadFormat').value)}`);
+    toast('Izvještaj je preuzet.');
+  } catch (e) { toast(e.message); }
+});
 
 async function loadAdapters() {
   try {

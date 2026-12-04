@@ -60,6 +60,12 @@
             <span class="file-name" id="fileName">—</span>
             <button class="btn-link" id="clearFile">ukloni</button>
           </div>
+          <div class="form-row" id="convertRow">
+            <label for="convertFormat">Pretvori datoteku u</label>
+            <select id="convertFormat"><option value="pdf">PDF tablica</option></select>
+            <button class="btn btn-sm" id="btnConvert">Pretvori i preuzmi ↧</button>
+            <span class="muted">Excel → PDF, PDF → Excel, ODS, JSON, XML — sve lokalno na serveru.</span>
+          </div>
           <div class="form-row">
             <label for="sheetSelect">List (sheet)</label>
             <select id="sheetSelect"><option value="">Prvi list / auto-detekcija</option></select>
@@ -375,6 +381,8 @@
             <a class="btn btn-primary btn-sm" id="btnFullReport" href="#" target="_blank">Otvori puni izvještaj ↗</a>
             <button class="btn btn-sm" id="btnPrintReport">Ispiši / PDF</button>
             <a class="btn btn-sm" id="btnExport" href="#">Preuzmi CSV ↧</a>
+            <select id="downloadFormat" aria-label="Format izvještaja"><option value="pdf">PDF tablica</option></select>
+            <button class="btn btn-sm" id="btnDownloadJob">Preuzmi izvještaj ↧</button>
           </div>
         </div>
       </div>

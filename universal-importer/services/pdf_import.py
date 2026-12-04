@@ -192,8 +192,8 @@ def _positional_records(pages: list[list[str]]) -> list[dict[str, Any]]:
     return records
 
 
-def parse_pdf(data: bytes) -> list[dict[str, Any]]:
-    """Izdvoji redove tablice iz PDF dokumenta u listu rječnika."""
+def _parse_with_pypdf(data: bytes) -> list[dict[str, Any]]:
+    """Izdvoji redove tablice iz PDF-a pomoću pypdf layout načina."""
     reader = PdfReader(io.BytesIO(data))
     pages = [_page_lines(page) for page in reader.pages]
     header = _find_header(pages)
@@ -232,3 +232,64 @@ def parse_pdf(data: bytes) -> list[dict[str, Any]]:
                 # Nastavci prije prvog retka pripadaju idućem retku.
                 pending.append(row)
     return records
+
+
+def parse_pdf_tables(data: bytes) -> list[dict[str, Any]]:
+    """Čita tablice s pravim linijama pomoću ``pdfplumber`` (MIT).
+
+    ``pdfplumber`` (via pdfminer.six) pouzdaniji je za tablice s vidljivim
+    rubovima, dok je ``pypdf`` layout parser bolji za tablice bez rubova.
+    Ako biblioteka nije instalirana ili tablice nisu pronađene, vraća se
+    prazan popis i poziva se postojeći parser.
+    """
+    try:
+        import pdfplumber
+    except ImportError:
+        return []
+    records: list[dict[str, Any]] = []
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            for page in pdf.pages:
+                for table in page.extract_tables() or []:
+                    cleaned = [
+                        [_cell_text(value) for value in row]
+                        for row in table if row and any(value for value in row)
+                    ]
+                    if len(cleaned) < 2 or len(cleaned[0]) < 2:
+                        continue
+                    headers = cleaned[0]
+                    seen: set[str] = set()
+                    for idx, name in enumerate(headers):
+                        base = name or f"Stupac {idx + 1}"
+                        unique = base
+                        suffix = 2
+                        while unique in seen:
+                            unique = f"{base} ({suffix})"
+                            suffix += 1
+                        headers[idx] = unique
+                        seen.add(unique)
+                    for values in cleaned[1:]:
+                        if values == headers:
+                            continue  # zaglavlje ponovljeno na idućoj stranici
+                        row = {name: (values[i] if i < len(values) else "") or ""
+                               for i, name in enumerate(headers)}
+                        if any(str(v).strip() for v in row.values()):
+                            records.append(row)
+    except Exception:
+        return []
+    return records
+
+
+def _cell_text(value: Any) -> str:
+    """Normalizira tekst ćelije koju je vratio pdfplumber."""
+    if value is None:
+        return ""
+    return " ".join(str(value).split())
+
+
+def parse_pdf(data: bytes) -> list[dict[str, Any]]:
+    """Izdvoji redove tablice iz PDF-a (pdfplumber + pypdf fallback)."""
+    structured = parse_pdf_tables(data)
+    if structured:
+        return structured
+    return _parse_with_pypdf(data)

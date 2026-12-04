@@ -1,6 +1,8 @@
 flask>=3.1
 openpyxl>=3.1
 pypdf>=5.0
+reportlab>=4.0
+pdfplumber>=0.11
 cryptography>=42.0
 # Samo za Desktop Agent na Windowsu (agent.py); aplikacija radi i bez njih.
 pywin32>=306; platform_system == "Windows"

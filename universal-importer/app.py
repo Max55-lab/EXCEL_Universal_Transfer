@@ -5037,7 +5037,7 @@ def api_convert():
     """Pretvori uploadani Excel/CSV/PDF u traženi izlazni format.
 
     Koristi isti sigurnosni lanac kao i uvoz: malware skeniranje, openpyxl /
-    pypdf / pdfplumber parsiranje i reportlab/odfpy za izlaz. Tajne i tuđi
+    pypdf / pdfplumber parsiranje i reportlab/openpyxl za izlaz. Tajne i tuđi
     izvorni kod se ne prenose; sve se događa lokalno na serveru.
     """
     fmt = str(request.form.get("format") or "pdf").lower().strip()
